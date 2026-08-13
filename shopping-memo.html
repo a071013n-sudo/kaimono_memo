@@ -2,7 +2,14 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="買い物メモ">
+<meta name="theme-color" content="#faf8f2">
+<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='36' fill='%23faf8f2'/%3E%3Ccircle cx='90' cy='90' r='58' fill='none' stroke='%23b8262c' stroke-width='7'/%3E%3Ctext x='90' y='108' font-family='serif' font-size='58' fill='%23b8262c' text-anchor='middle'%3E%E6%B8%88%3C/text%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='36' fill='%23faf8f2'/%3E%3Ccircle cx='90' cy='90' r='58' fill='none' stroke='%23b8262c' stroke-width='7'/%3E%3Ctext x='90' y='108' font-family='serif' font-size='58' fill='%23b8262c' text-anchor='middle'%3E%E6%B8%88%3C/text%3E%3C/svg%3E">
 <title>買い物メモ</title>
 <style>
   @import url('https://fonts.googleapis.com/css2?family=Yuji+Syuku&family=Zen+Kaku+Gothic+New:wght@400;500;700;900&family=Zen+Old+Mincho:wght@600&display=swap');
@@ -307,7 +314,27 @@
 
 <script>
 const STORAGE_KEY = 'shopping-memo-items';
+const DATE_KEY = 'shopping-memo-last-date';
 let items = [];
+
+function todayStr(){
+  const d = new Date();
+  return `${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`;
+}
+
+function carryOverIfNewDay(){
+  const last = localStorage.getItem(DATE_KEY);
+  const today = todayStr();
+  if(last && last !== today){
+    const before = items.length;
+    items = items.filter(i => !i.checked); // 買ったもの（済）は消し、買わなかったものは持ち越す
+    if(before !== items.length){
+      saveItems();
+      showToast('買わなかったものを繰り越しました');
+    }
+  }
+  localStorage.setItem(DATE_KEY, today);
+}
 
 const listEl = document.getElementById('list');
 const emptyEl = document.getElementById('emptyState');
@@ -330,19 +357,20 @@ function showToast(msg){
   showToast._t = setTimeout(()=> toastEl.classList.remove('show'), 1600);
 }
 
-async function loadItems(){
+function loadItems(){
   try{
-    const res = await window.storage.get(STORAGE_KEY);
-    items = res && res.value ? JSON.parse(res.value) : [];
+    const raw = localStorage.getItem(STORAGE_KEY);
+    items = raw ? JSON.parse(raw) : [];
   }catch(e){
     items = [];
   }
+  carryOverIfNewDay();
   render();
 }
 
-async function saveItems(){
+function saveItems(){
   try{
-    await window.storage.set(STORAGE_KEY, JSON.stringify(items));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
   }catch(e){
     console.error('保存に失敗しました', e);
     showToast('保存に失敗しました');
